@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BoneView · CT workspace</title><link rel="stylesheet" href="ui.css"><link rel="icon" href="data:,"></head>
+<body>
+<header>
+<svg width="35" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11 18 3l15 8-15 8Z" fill="currentColor" fill-opacity=".17"/><path d="m3 18 15 8 15-8M3 25l15 8 15-8"/></svg>
+<b>BoneView</b><span class="divider"></span><span id="workspace">CT workspace</span>
+<div class="spacer"></div>
+<span class="status" id="status">Starting</span>
+<button id="connect" class="primary" data-icon="headset">Connect Quest</button>
+<button id="mirror" hidden data-icon="monitor">Mac render</button>
+<button id="vr" hidden class="primary" data-icon="headset">Enter VR</button>
+<button id="ar" hidden data-icon="eye">Passthrough</button>
+<button id="leave" hidden>Leave</button>
+</header>
+<main>
+<section id="stage">
+<canvas id="view" aria-label="3D bone surface"></canvas><img id="stream" hidden alt="Rendered Mac view">
+<div id="caption"><div class="overline"><span id="kind">SYNTHETIC DEMO</span></div><h1 id="title">Knee model</h1><div class="muted" id="stats"></div><div class="muted" id="refining" hidden>Sharpening the remaining model from full resolution…</div></div>
+<div class="floating" id="views"><button data-angle="0" class="active">Anterior</button><button data-angle="1">Lateral</button><button data-angle="2">Superior</button></div>
+<canvas id="compass" width="240" height="240" aria-label="Patient orientation"></canvas>
+<div id="tools" class="floating">
+<button id="home" title="Reset view" data-icon="reset"></button><span></span>
+<button id="minus" title="Zoom out" data-icon="minus"></button><output id="zoom">100%</output><button id="plus" title="Zoom in" data-icon="plus"></button><span></span>
+<button id="cut" data-icon="layers">Section</button>
+</div>
+<div id="cutbox" class="floating" hidden><select id="axis"><option value="z">Coronal</option><option value="x">Sagittal</option><option value="y">Axial</option></select><input type="range" id="depth" min="0" max="100" value="50" aria-label="Section depth"><button id="flip" title="Reverse cut" data-icon="flip"></button></div>
+<div id="help">Drag to rotate &nbsp;·&nbsp; Shift-drag to pan &nbsp;·&nbsp; Scroll to zoom</div>
+<div id="loader"><span></span><div id="task">Starting viewer</div></div>
+<div id="message" hidden></div>
+</section>
+<aside id="panel">
+<div class="block">
+<div class="row"><h2>CT series</h2><div class="spacer"></div><button class="link" id="clear">Clear</button></div>
+<button class="wide" id="open" data-icon="folder">Open DICOM folder</button>
+<select id="series" aria-label="CT series" class="wide" hidden></select>
+<div class="row small" id="volume"></div>
+<button class="link" id="demo" hidden>Load synthetic demo</button>
+</div>
+<div class="block">
+<div class="row"><h2>Slice preview</h2><div class="spacer"></div><label class="small"><input type="checkbox" id="mask" checked> Overlay</label></div>
+<div id="sliceBox"><img id="slice" hidden alt="CT source slice, in acquisition grid order"><span id="sliceBadge"></span></div>
+<input type="range" min="0" max="1" value="0" id="sliceNo" aria-label="Source slice">
+</div>
+<div class="block">
+<h2>Reconstruction</h2>
+<div class="row"><label for="hu">Threshold</label><div class="spacer"></div><output id="value">350 HU</output></div>
+<input type="range" min="80" max="1800" value="350" step="10" id="hu">
+<div class="row small"><span>80 HU</span><div class="spacer"></div><span>1,800 HU</span></div>
+<label for="detail" id="dLabel">Quest mesh detail</label>
+<select id="detail" class="wide"><option value="light">Light · 90k triangles</option><option value="balanced" selected>Balanced · 230k triangles</option><option value="fine">Fine · 450k triangles</option></select>
+<label for="specks" class="lbl">Noise clean-up</label>
+<select id="specks" class="wide"><option value="0">Off · keep every voxel</option><option value="3" selected>Remove specks &amp; pores &lt; 3 mm³</option><option value="10">Remove specks &amp; pores &lt; 10 mm³</option><option value="30">Remove specks &amp; pores &lt; 30 mm³</option></select>
+<label class="small check"><input type="checkbox" id="table" checked> Remove scanner table</label>
+<label class="small check" title="Edits are replayed on the new surface (display millimetres do not depend on the threshold)"><input type="checkbox" id="keepEdits" checked> Keep edits when rebuilding</label>
+<button class="primary wide" data-icon="layers" id="build">Rebuild model</button>
+<div class="small" id="report"></div>
+</div>
+<div class="block" id="editBlock">
+<div class="row"><h2>Edit model</h2><div class="spacer"></div><span class="small" id="editCount"></span></div>
+<div class="grid">
+<button id="pickRemove" data-icon="scissors" title="Click a part of the model to delete it">Remove part</button>
+<button id="pickKeep" data-icon="target" title="Click a part to keep it and delete everything else">Keep only</button>
+<button id="eraser" data-icon="eraser" title="Paint over the surface to erase it">Eraser</button>
+<select id="brush" aria-label="Eraser brush size"><option value="2">Brush 2 mm</option><option value="5" selected>Brush 5 mm</option><option value="10">Brush 10 mm</option><option value="20">Brush 20 mm</option></select>
+<button id="applyCut" data-icon="cut" class="span" title="Delete everything hidden by the current section plane">Apply section cut</button>
+</div>
+<p class="small" id="editHint">Remove separate pieces such as the table, the other limb or loose fragments. Erase paints away surface with a brush. Use Section to choose a plane, then apply it as a cut.</p>
+<div class="row"><button class="link" id="undo">Undo last edit</button><div class="spacer"></div><button class="link" id="restore">Restore all</button></div>
+</div>
+<div class="block" id="measureBlock">
+<div class="row"><h2>Measure</h2><div class="spacer"></div><button class="link" id="clearMeasures">Clear all</button></div>
+<div class="grid three">
+<button data-measure="distance" title="Straight distance between two points">Distance</button>
+<button data-measure="path" title="Shortest distance along the surface between two points">Surface path</button>
+<button data-measure="angle" title="Angle at the middle of three points">Angle</button>
+<button data-measure="lines" title="Angle between two lines (four points), e.g. two axes">Line angle</button>
+<button data-measure="area" title="Paint over the surface to measure its area (brush size from Edit model)">Area</button>
+<button data-measure="part" title="Volume, surface area and size of a separate piece">Part size</button>
+<button data-measure="hu" class="span3" title="Hounsfield units at a point of the CT and the peak within 3 mm">HU probe</button>
+</div>
+<p class="small" id="measureHint">Choose a tool, then click points on the model. Values are approximate and depend on threshold, smoothing and simplification.</p>
+<ol id="measures" class="list"></ol>
+</div>
+<div class="block" id="implantBlock">
+<div class="row"><h2>Implant templates</h2><div class="spacer"></div><button class="link" id="clearImplants">Remove all</button></div>
+<label for="plateSpec" class="lbl0">Plate</label>
+<div class="row gap"><select id="plateSpec" class="grow"></select><select id="plateHoles" aria-label="Number of holes"></select></div>
+<button class="wide" id="placePlate" data-icon="plate">Place plate on bone</button>
+<label for="screwSpec" class="lbl">Screw</label>
+<div class="row gap"><select id="screwSpec" class="grow"></select><select id="screwLength" aria-label="Screw length"></select></div>
+<button class="wide" id="placeScrew" data-icon="screw">Place free screw</button>
+<h3 class="lbl">Hip arthroplasty</h3>
+<div class="row gap"><label class="small grow" for="cupIncl">Cup inclination °</label><input id="cupIncl" class="num" type="number" value="40" min="0" max="80" step="5">
+<label class="small grow" for="cupAntev">anteversion °</label><input id="cupAntev" class="num" type="number" value="15" min="-30" max="60" step="5"></div>
+<button class="wide" id="placeCup" data-icon="cup">Place cup in the socket</button>
+<div class="row gap"><select id="stemSpec" class="grow" aria-label="Stem type"></select><button id="placeStem" data-icon="stem">Place stem</button></div>
+<label class="small check"><input type="checkbox" id="xray"> See-through bone</label>
+<div id="customBox" hidden><label for="customSpec" class="lbl">Your implant models (STL)</label>
+<div class="row gap"><select id="customSpec" class="grow"></select><button id="placeCustom">Place</button></div></div>
+<div id="selBox" hidden>
+<div class="row sel"><strong id="selName"></strong><div class="spacer"></div><button class="link" id="deselect">Done</button></div>
+<div class="grid four" id="selTools">
+<button data-it="rot-" title="Rotate 15° around the surface normal">⟲ 15°</button><button data-it="rot+" title="Rotate 15° the other way">⟳ 15°</button>
+<button data-it="x-" title="Slide 2 mm along the plate (screw: tilt)">◀ 2 mm</button><button data-it="x+">▶ 2 mm</button>
+<button data-it="y-" title="Shift 2 mm across">▼ 2 mm</button><button data-it="y+">▲ 2 mm</button>
+<button data-it="z-" title="Move 1 mm into / out of the bone">In 1 mm</button><button data-it="z+">Out 1 mm</button>
+<button data-it="fit" class="span2" title="Bend the plate to follow the bone under it">Fit to bone</button>
+<button data-it="screws" class="span2" title="Put a screw of the matching size in every hole, with lengths measured through the bone">Screws in all holes</button>
+<button data-it="size-">− size</button><button data-it="size+">+ size</button>
+<button data-it="auto" title="Measure the bone along the screw axis and pick the next standard length">Auto length</button>
+<button data-it="incl-">Incl −5°</button><button data-it="incl+">Incl +5°</button>
+<button data-it="antev-">Antev −5°</button><button data-it="antev+">Antev +5°</button>
+<button data-it="head" title="Next femoral head diameter">Head Ø</button><button data-it="side" title="Treat as the other hip">Other side</button>
+<button data-it="offset" title="Standard or high offset">Offset</button><button data-it="neck" title="Next head length (neck offset)">Neck</button>
+<button data-it="type" class="span2" title="Switch between the tapered and the cemented stem">Stem type</button>
+<button data-it="delete" class="danger">Delete</button>
+</div></div>
+<p class="small" id="implantHint">Generic templates built from typical published dimensions, not a manufacturer's implant. Click an implant to select it.</p>
+<ol id="implantList" class="list"></ol>
+</div>
+<div class="block" id="savedBlock">
+<div class="row"><h2>Saved models</h2><div class="spacer"></div><span class="small" id="savedCount"></span></div>
+<div class="row gap"><input id="saveName" class="grow" placeholder="Name (optional)" maxlength="60" autocomplete="off" aria-label="Model name"><button id="save" class="primary" data-icon="save">Save</button></div>
+<p class="small" id="saveState"></p>
+<ol id="library" class="list"></ol>
+<p class="small">Saved after all edits are applied and the model is re-optimized, with measurements and implants, in the <em>Saved models</em> folder beside BoneView. Each model opens on its own. Folder names are visible in Finder: avoid patient names.</p>
+</div>
+</aside></main>
+<footer><span data-icon="lock">Local session</span><span class="spacer"></span><span>Visualization only · Not for diagnosis or surgical planning</span></footer>
+<dialog id="setup">
+<div class="row"><h2>Connect your Quest 3S</h2><div class="spacer"></div><button class="link" id="close">Close</button></div>
+<div id="steps"><p>Plug the Quest into this Mac with a USB-C data cable. BoneView sets up the USB link by itself once USB debugging is allowed in the headset.</p>
+<p class="row small">USB: <strong id="usbState">Checking</strong><span class="spacer"></span><button class="link" id="usb">Retry</button></p>
+<p id="usbResult"></p>
+<p>Then open <strong>http://localhost:8766</strong> in Quest Browser. It connects automatically.</p>
+<label class="small check"><input type="checkbox" id="auto" checked> Connect the headset automatically (no code)</label>
+<div id="manual" hidden><p>Automatic connection is off. Generate a one-time code and enter it in the headset.</p>
+<button class="primary wide" id="code">Generate pairing code</button>
+<div id="pin"></div><small id="expiry"></small></div></div>
+<p id="linked" hidden>Quest connected. Edits on this Mac appear in the headset. Keep the Mac tab visible while streaming.</p>
+<button id="revoke" class="wide" hidden>Stop sharing (disconnect headset)</button>
+</dialog>
+<dialog id="login"><h2>Pair with your Mac</h2><p>Automatic connection is off on the Mac. In BoneView on your Mac, choose Connect Quest and generate a six-digit code.</p>
+<form id="pair"><input id="pass" class="wide" autocomplete="off" placeholder="000000" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required aria-label="Pairing code"><button class="wide primary">Pair headset</button></form><p id="pairError"></p>
+<p>In VR, reach out and pinch or squeeze the grip to hold the model. Use two hands to resize. Triggers rotate, the right stick resizes, the left stick moves, B toggles a section and A resets.</p></dialog>
+<script type="module" src="viewer.js"></script></body></html>

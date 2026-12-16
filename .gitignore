@@ -1,0 +1,14 @@
+# Patient data and anything derived from it — never commit
+CTreal/
+Saved models/
+*.dcm
+DICOMDIR
+Implant models/*
+!Implant models/README.txt
+
+# Local environment / third-party binaries
+.venv/
+platform-tools/
+__pycache__/
+*.pyc
+.DS_Store

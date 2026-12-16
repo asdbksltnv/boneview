@@ -1,0 +1,5 @@
+numpy==2.2.6
+scipy==1.15.3
+vtk==9.3.1
+pydicom==3.0.2
+Pillow==12.2.0
